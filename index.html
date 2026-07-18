@@ -402,6 +402,17 @@ dialog::backdrop { background: rgba(0,0,0,0.3); }
   </div>
 </div>
 
+<dialog id="editDialog">
+  <div class="dialog-body">
+    <h2 id="editDlgTitle">항목 수정</h2>
+    <div id="editFields"></div>
+    <div class="btn-row" style="justify-content:flex-end">
+      <button class="btn" onclick="closeEdit()">취소</button>
+      <button class="btn primary" onclick="saveEdit()">저장</button>
+    </div>
+  </div>
+</dialog>
+
 <script>
 'use strict';
 /* ---------------- 데이터 ---------------- */
@@ -579,6 +590,7 @@ function renderTracker() {
         <div class="sched-name">${esc(s.title)}</div>
         <div class="sched-freq">${freqLabel(s.freq)} · 총 ${s.history.length}회 발행${s.history.length ? ' · 최근 ' + s.history[s.history.length - 1] : ''}</div>
       </div>
+      <button class="btn small" onclick="openEdit('schedule','${s.id}')">수정</button>
       <button class="btn small danger" onclick="deleteSchedule('${s.id}')">삭제</button>
     </div>`).join('');
 }
@@ -658,7 +670,7 @@ function renderGallery() {
         ${titleEl}
         ${g.tags.length ? `<div class="g-tags">${g.tags.map(t => `<span class="tag">${esc(t)}</span>`).join('')}</div>` : ''}
         ${g.memo ? `<div class="g-memo">${esc(g.memo)}</div>` : ''}
-        <div class="g-foot">${pfBadge(g.platform)}<button class="btn small danger" onclick="deleteGalleryItem('${g.id}')">삭제</button></div>
+        <div class="g-foot">${pfBadge(g.platform)}<span style="display:flex;gap:4px"><button class="btn small" onclick="openEdit('gallery','${g.id}')">수정</button><button class="btn small danger" onclick="deleteGalleryItem('${g.id}')">삭제</button></span></div>
       </div>
     </div>`;
   }).join('');
@@ -704,6 +716,7 @@ function renderLinks() {
                     : `<span class="link-title">${esc(l.title)}</span>`}
             ${l.memo ? `<div class="link-memo">${esc(l.memo)}</div>` : ''}
           </div>
+          <button class="btn small" onclick="openEdit('link','${l.id}')">수정</button>
           <button class="btn small danger" onclick="deleteLink('${l.id}')">삭제</button>
         </div>`).join('')}
     </div>`).join('');
@@ -744,6 +757,7 @@ function renderMaterials() {
             ${m.memo ? `<div class="link-memo">${esc(m.memo)}</div>` : ''}
             <div class="muted">등록 ${m.added}</div>
           </div>
+          <button class="btn small" onclick="openEdit('material','${m.id}')">수정</button>
           <button class="btn small danger" onclick="deleteMaterial('${m.id}')">삭제</button>
         </div>`).join('')}
     </div>`).join('');
@@ -781,8 +795,114 @@ function renderLectures() {
         ${l.memo ? `<div class="link-memo">${esc(l.memo)}</div>` : ''}
       </div>
       <button class="status-badge status-${l.status}" title="클릭해서 상태 변경" onclick="cycleLectureStatus('${l.id}')">${STATUS[l.status]}</button>
+      <button class="btn small" onclick="openEdit('lecture','${l.id}')">수정</button>
       <button class="btn small danger" onclick="deleteLecture('${l.id}')">삭제</button>
     </div>`).join('');
+}
+
+/* ---------------- 수정 (공통 편집 다이얼로그) ---------------- */
+let editCtx = null;
+const fld = (label, inner) => `<div class="field"><label>${label}</label>${inner}</div>`;
+const txt = (id, val, ph) => `<input type="text" id="${id}" value="${esc(val || '')}" placeholder="${ph || ''}">`;
+const sel = (id, opts, val) => `<select id="${id}">` + opts.map(([v, l]) => `<option value="${v}"${v === val ? ' selected' : ''}>${l}</option>`).join('') + '</select>';
+const PF_OPTS = [['blog', '블로그'], ['youtube', '유튜브'], ['insta', '인스타'], ['threads', '스레드']];
+
+function openEdit(type, id) {
+  const listMap = { schedule: 'schedules', gallery: 'gallery', link: 'links', material: 'materials', lecture: 'lectures' };
+  const item = db[listMap[type]].find(x => x.id === id);
+  if (!item) return;
+  editCtx = { type, id };
+  const titles = { schedule: '발행 스케줄 수정', gallery: '참고 콘텐츠 수정', link: '링크 수정', material: '수업자료 수정', lecture: '강의 콘텐츠 수정' };
+  document.getElementById('editDlgTitle').textContent = titles[type];
+  const f = document.getElementById('editFields');
+  if (type === 'schedule') {
+    f.innerHTML =
+      fld('플랫폼', sel('e_platform', PF_OPTS, item.platform)) +
+      fld('콘텐츠 이름', txt('e_title', item.title)) +
+      fld('주기', sel('e_freqType', [['weekly', '매주 (요일 선택)'], ['interval', 'N일마다'], ['monthly', '매월 (날짜 지정)']], item.freq.type)) +
+      '<div class="field" id="e_freqDetail"></div>';
+    document.getElementById('e_freqType').onchange = () => renderEditFreq(item.freq);
+    renderEditFreq(item.freq);
+  } else if (type === 'gallery') {
+    f.innerHTML =
+      fld('플랫폼', sel('e_platform', PF_OPTS, item.platform)) +
+      fld('제목', txt('e_title', item.title)) +
+      fld('링크 (URL)', txt('e_url', item.url)) +
+      fld('썸네일 이미지 URL', txt('e_thumb', item.thumb, '비워두면 유튜브는 자동')) +
+      fld('태그 (쉼표로 구분)', txt('e_tags', item.tags.join(', '))) +
+      fld('메모', txt('e_memo', item.memo));
+  } else if (type === 'link') {
+    f.innerHTML =
+      fld('카테고리', `<input type="text" id="e_cat" list="catList" value="${esc(item.cat)}">`) +
+      fld('관련 플랫폼', sel('e_platform', [['common', '공통'], ...PF_OPTS], item.platform)) +
+      fld('사이트/자료 이름', txt('e_title', item.title)) +
+      fld('링크 (URL)', txt('e_url', item.url)) +
+      fld('메모', txt('e_memo', item.memo));
+  } else if (type === 'material') {
+    f.innerHTML =
+      fld('과목/반', `<input type="text" id="e_subject" list="subjectList" value="${esc(item.subject)}">`) +
+      fld('자료 이름', txt('e_title', item.title)) +
+      fld('자료 형태', sel('e_type', ['프린트', 'PDF', 'PPT', '워크시트', '링크', '기타'].map(t => [t, t]), item.type)) +
+      fld('링크 (URL)', txt('e_url', item.url)) +
+      fld('메모', txt('e_memo', item.memo));
+  } else if (type === 'lecture') {
+    f.innerHTML =
+      fld('강의 제목', txt('e_title', item.title)) +
+      fld('업로드 플랫폼', sel('e_platform', [...PF_OPTS, ['common', '기타/내부용']], item.platform)) +
+      fld('상태', sel('e_status', STATUS_ORDER.map(s => [s, STATUS[s]]), item.status)) +
+      fld('링크 (URL)', txt('e_url', item.url)) +
+      fld('메모', txt('e_memo', item.memo));
+  }
+  document.getElementById('editDialog').showModal();
+}
+function renderEditFreq(orig) {
+  const t = document.getElementById('e_freqType').value;
+  const el = document.getElementById('e_freqDetail');
+  if (t === 'weekly') {
+    const days = orig.type === 'weekly' ? orig.days : [];
+    el.innerHTML = '<label>발행 요일</label><div class="freq-days" id="e_freqDays">' +
+      DAY_NAMES.map((n, i) => `<label class="day-check${days.includes(i) ? ' on' : ''}"><input type="checkbox" value="${i}"${days.includes(i) ? ' checked' : ''} onchange="this.parentElement.classList.toggle('on', this.checked)">${n}</label>`).join('') + '</div>';
+  } else if (t === 'interval') {
+    el.innerHTML = `<label>며칠마다?</label><input type="number" id="e_freqN" min="1" max="90" value="${orig.type === 'interval' ? orig.n : 7}">`;
+  } else {
+    el.innerHTML = `<label>매월 며칠?</label><input type="number" id="e_freqDay" min="1" max="31" value="${orig.type === 'monthly' ? orig.day : 1}">`;
+  }
+}
+function closeEdit() { editCtx = null; document.getElementById('editDialog').close(); }
+function saveEdit() {
+  if (!editCtx) return;
+  const { type, id } = editCtx;
+  const gv = i => { const el = document.getElementById(i); return el ? el.value.trim() : ''; };
+  const title = gv('e_title');
+  if (!title) return alert('이름/제목을 입력해 주세요.');
+  if (type === 'schedule') {
+    const s = db.schedules.find(x => x.id === id); if (!s) return;
+    const ft = document.getElementById('e_freqType').value;
+    const freq = { type: ft };
+    if (ft === 'weekly') {
+      freq.days = [...document.querySelectorAll('#e_freqDays input:checked')].map(c => +c.value);
+      if (!freq.days.length) return alert('발행 요일을 하나 이상 선택해 주세요.');
+    } else if (ft === 'interval') freq.n = Math.max(1, +gv('e_freqN') || 7);
+    else freq.day = Math.min(31, Math.max(1, +gv('e_freqDay') || 1));
+    Object.assign(s, { platform: gv('e_platform'), title, freq });
+  } else if (type === 'gallery') {
+    const g = db.gallery.find(x => x.id === id); if (!g) return;
+    const platform = gv('e_platform');
+    const url = gv('e_url');
+    let thumb = gv('e_thumb');
+    if (!thumb && platform === 'youtube') thumb = ytThumb(url);
+    Object.assign(g, { platform, title, url, thumb, tags: gv('e_tags').split(',').map(t => t.trim()).filter(Boolean), memo: gv('e_memo') });
+  } else if (type === 'link') {
+    const l = db.links.find(x => x.id === id); if (!l) return;
+    Object.assign(l, { cat: gv('e_cat') || '기타', platform: gv('e_platform'), title, url: gv('e_url'), memo: gv('e_memo') });
+  } else if (type === 'material') {
+    const m = db.materials.find(x => x.id === id); if (!m) return;
+    Object.assign(m, { subject: gv('e_subject') || '기타', title, type: gv('e_type'), url: gv('e_url'), memo: gv('e_memo') });
+  } else if (type === 'lecture') {
+    const l = db.lectures.find(x => x.id === id); if (!l) return;
+    Object.assign(l, { title, platform: gv('e_platform'), status: gv('e_status'), url: gv('e_url'), memo: gv('e_memo') });
+  }
+  save(); renderAll(); closeEdit();
 }
 
 /* ---------------- 백업 ---------------- */
