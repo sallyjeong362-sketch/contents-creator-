@@ -1,0 +1,828 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>학원 콘텐츠 크리에이터 트래커</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Apple SD Gothic Neo', sans-serif; background: #f5f5f3; min-height: 100vh; display: flex; justify-content: center; padding: 2rem 1rem; color: #2c2c2a; }
+.app { max-width: 980px; width: 100%; }
+h1 { font-size: 21px; font-weight: 700; color: #1a1a18; margin-bottom: 0.25rem; }
+.subtitle { font-size: 14px; color: #888; margin-bottom: 1.25rem; }
+.topbar { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+.topbar-actions { display: flex; gap: 6px; }
+
+.tabs { display: flex; gap: 4px; margin-bottom: 1.25rem; border-bottom: 1px solid #e8e8e6; flex-wrap: wrap; }
+.tab-btn { background: transparent; border: none; padding: 0.65rem 0.85rem; font-size: 14px; font-weight: 500; color: #888; cursor: pointer; border-bottom: 2px solid transparent; white-space: nowrap; }
+.tab-btn:hover { color: #185FA5; }
+.tab-btn.active { color: #185FA5; border-bottom-color: #185FA5; font-weight: 600; }
+.tab-panel { display: none; }
+.tab-panel.active { display: block; }
+
+.card { background: #fff; border: 1px solid #e8e8e6; border-radius: 14px; padding: 1.25rem 1.4rem; margin-bottom: 1.25rem; }
+.card h2 { font-size: 15px; font-weight: 600; margin-bottom: 0.75rem; color: #1a1a18; }
+.card h2 .count-badge { margin-left: 4px; }
+.hint { font-size: 12.5px; color: #999; line-height: 1.6; margin-bottom: 0.75rem; }
+
+label { display: block; font-size: 12.5px; color: #666; margin-bottom: 4px; font-weight: 500; }
+input[type=text], input[type=url], input[type=number], input[type=date], textarea, select {
+  width: 100%; border: 1px solid #dcdcd8; border-radius: 8px; padding: 0.55rem 0.7rem; font-size: 14px; font-family: inherit; background: #fafaf8; color: #1a1a18;
+}
+input:focus, textarea:focus, select:focus { outline: none; border-color: #185FA5; background: #fff; }
+textarea { resize: vertical; min-height: 60px; line-height: 1.5; }
+.field { margin-bottom: 0.8rem; }
+.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+.row3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0.75rem; }
+@media (max-width: 640px) { .row2, .row3 { grid-template-columns: 1fr; } }
+
+.btn { background: #fff; border: 1px solid #ccc; border-radius: 8px; padding: 0.55rem 1rem; font-size: 13.5px; cursor: pointer; color: #444; font-weight: 500; }
+.btn:hover { background: #f0f0ee; }
+.btn.primary { background: #185FA5; color: #fff; border-color: transparent; }
+.btn.primary:hover { background: #0c447c; }
+.btn.danger { color: #b33; border-color: #eecccc; }
+.btn.danger:hover { background: #fdf0f0; }
+.btn.small { padding: 0.3rem 0.65rem; font-size: 12.5px; }
+.btn-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 0.5rem; }
+
+.empty-note { color: #bbb; font-size: 13px; padding: 0.5rem 0; }
+.muted { color: #aaa; font-size: 12px; }
+.count-badge { background: #185FA5; color: #fff; border-radius: 10px; padding: 0 7px; font-size: 11px; font-weight: 600; }
+
+/* 플랫폼 배지 */
+.pf { display: inline-flex; align-items: center; gap: 4px; border-radius: 6px; padding: 2px 8px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.pf.blog { background: #e6f7ec; color: #059b46; }
+.pf.youtube { background: #fdeaea; color: #d02222; }
+.pf.insta { background: #fdeaf3; color: #d6247f; }
+.pf.threads { background: #ececec; color: #222; }
+.pf.common { background: #eef4fb; color: #185FA5; }
+
+/* 플랫폼 필터 칩 */
+.chips { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 1rem; }
+.chip { border: 1px solid #dcdcd8; background: #fff; border-radius: 20px; padding: 5px 14px; font-size: 13px; cursor: pointer; color: #666; font-weight: 500; }
+.chip:hover { border-color: #185FA5; color: #185FA5; }
+.chip.active { background: #185FA5; border-color: #185FA5; color: #fff; }
+
+/* 대시보드 - 오늘/밀림 */
+.todo-list { display: flex; flex-direction: column; gap: 6px; }
+.todo-item { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border: 1px solid #e8e8e6; border-radius: 10px; background: #fafaf8; }
+.todo-item.overdue { border-color: #f0cccc; background: #fdf7f7; }
+.todo-item.done { opacity: 0.55; }
+.todo-item .todo-title { flex: 1; font-size: 14px; font-weight: 500; }
+.todo-item .todo-title s { color: #999; }
+.todo-item input[type=checkbox] { width: 17px; height: 17px; cursor: pointer; accent-color: #185FA5; }
+.overdue-tag { background: #fdeaea; color: #c22; border-radius: 5px; padding: 1px 7px; font-size: 11.5px; font-weight: 600; }
+
+/* 주간 체크리스트 */
+.week-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.week-table th { font-size: 11.5px; color: #999; padding: 6px 4px; border-bottom: 1px solid #e8e8e6; text-align: center; }
+.week-table th.today-col, .week-table td.today-col { background: #f4f8fd; }
+.week-table th:first-child { text-align: left; }
+.week-table td { padding: 7px 4px; border-bottom: 1px solid #f0f0ee; text-align: center; }
+.week-table td:first-child { text-align: left; }
+.week-table tr:last-child td { border-bottom: none; }
+.week-cell { display: inline-block; width: 22px; height: 22px; line-height: 20px; border-radius: 6px; cursor: pointer; font-size: 12px; border: 1px solid transparent; }
+.week-cell.due { border-color: #cdd9e6; background: #fff; color: #bbb; }
+.week-cell.due:hover { border-color: #185FA5; color: #185FA5; }
+.week-cell.done { background: #185FA5; border-color: #185FA5; color: #fff; }
+.week-cell.off { color: #e4e4e2; cursor: default; }
+.sched-name { font-weight: 500; font-size: 13px; }
+.sched-freq { font-size: 11.5px; color: #999; }
+
+/* 스케줄 목록 */
+.sched-list { display: flex; flex-direction: column; gap: 8px; }
+.sched-item { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border: 1px solid #e8e8e6; border-radius: 10px; flex-wrap: wrap; }
+.sched-item .grow { flex: 1; min-width: 140px; }
+.freq-days { display: flex; gap: 5px; flex-wrap: wrap; }
+.day-check { display: inline-flex; align-items: center; gap: 3px; font-size: 13px; cursor: pointer; border: 1px solid #dcdcd8; border-radius: 7px; padding: 4px 9px; user-select: none; }
+.day-check.on { background: #185FA5; color: #fff; border-color: #185FA5; }
+.day-check input { display: none; }
+
+/* 갤러리 */
+.gallery-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(215px, 1fr)); gap: 14px; }
+.g-card { background: #fff; border: 1px solid #e8e8e6; border-radius: 12px; overflow: hidden; display: flex; flex-direction: column; }
+.g-thumb { display: block; width: 100%; aspect-ratio: 16/9; object-fit: cover; background: #f0f0ee; }
+.g-thumb-ph { display: flex; align-items: center; justify-content: center; width: 100%; aspect-ratio: 16/9; font-size: 30px; }
+.g-thumb-ph.blog { background: #e6f7ec; } .g-thumb-ph.youtube { background: #fdeaea; }
+.g-thumb-ph.insta { background: #fdeaf3; } .g-thumb-ph.threads { background: #ececec; }
+.g-body { padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
+.g-title { font-size: 13.5px; font-weight: 600; line-height: 1.4; color: #1a1a18; text-decoration: none; word-break: break-all; }
+.g-title:hover { color: #185FA5; }
+.g-memo { font-size: 12px; color: #888; line-height: 1.5; white-space: pre-wrap; }
+.g-tags { display: flex; gap: 4px; flex-wrap: wrap; }
+.tag { display: inline-block; background: #eef4fb; color: #185FA5; border-radius: 5px; padding: 1px 7px; font-size: 11.5px; }
+.g-foot { display: flex; align-items: center; justify-content: space-between; margin-top: auto; padding-top: 4px; }
+
+/* 링크 아카이브 */
+.cat-block { border: 1px solid #e8e8e6; border-radius: 10px; margin-bottom: 10px; overflow: hidden; }
+.cat-header { display: flex; align-items: center; gap: 8px; padding: 10px 12px; background: #fafaf8; }
+.cat-name { font-size: 14px; font-weight: 600; flex: 1; }
+.link-row { display: flex; align-items: flex-start; gap: 10px; padding: 9px 12px; border-top: 1px solid #f0f0ee; flex-wrap: wrap; }
+.link-main { flex: 1; min-width: 180px; }
+.link-title { font-size: 13.5px; font-weight: 500; color: #1a1a18; text-decoration: none; word-break: break-all; }
+.link-title:hover { color: #185FA5; }
+.link-url { font-size: 11.5px; color: #aaa; word-break: break-all; }
+.link-memo { font-size: 12px; color: #888; margin-top: 2px; white-space: pre-wrap; }
+
+/* 수업자료/강의 */
+.subtabs { display: flex; gap: 6px; margin-bottom: 1rem; }
+.subtab-btn { border: 1px solid #dcdcd8; background: #fff; border-radius: 8px; padding: 6px 14px; font-size: 13.5px; cursor: pointer; color: #666; font-weight: 500; }
+.subtab-btn.active { background: #1a1a18; border-color: #1a1a18; color: #fff; }
+.status-badge { border-radius: 6px; padding: 2px 9px; font-size: 12px; font-weight: 600; cursor: pointer; border: none; }
+.status-plan { background: #f0f0ee; color: #777; }
+.status-making { background: #fdf3e6; color: #c07a12; }
+.status-editing { background: #eef4fb; color: #185FA5; }
+.status-done { background: #e6f7ec; color: #059b46; }
+.mat-type { display: inline-block; background: #f0f0ee; color: #666; border-radius: 5px; padding: 1px 7px; font-size: 11.5px; }
+
+dialog { border: none; border-radius: 14px; padding: 0; max-width: 520px; width: calc(100% - 2rem); box-shadow: 0 10px 40px rgba(0,0,0,0.18); }
+dialog::backdrop { background: rgba(0,0,0,0.3); }
+.dialog-body { padding: 1.25rem 1.4rem; }
+.dialog-body h2 { font-size: 16px; font-weight: 600; margin-bottom: 1rem; }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="topbar">
+    <div>
+      <h1>📚 학원 콘텐츠 크리에이터 트래커</h1>
+      <div class="subtitle">블로그 · 유튜브 · 인스타 · 스레드 콘텐츠를 한 곳에서 계획하고 기록하세요</div>
+    </div>
+    <div class="topbar-actions">
+      <button class="btn small" id="notifBtn" onclick="enableNotifications()">🔔 알림 켜기</button>
+      <button class="btn small" onclick="exportData()">내보내기</button>
+      <button class="btn small" onclick="document.getElementById('importFile').click()">가져오기</button>
+      <input type="file" id="importFile" accept=".json" style="display:none" onchange="importData(this)">
+    </div>
+  </div>
+
+  <div class="tabs">
+    <button class="tab-btn active" data-tab="tracker" onclick="switchTab('tracker')">📅 발행 트래커</button>
+    <button class="tab-btn" data-tab="gallery" onclick="switchTab('gallery')">🎨 참고 콘텐츠 갤러리</button>
+    <button class="tab-btn" data-tab="links" onclick="switchTab('links')">🔗 링크 아카이브</button>
+    <button class="tab-btn" data-tab="lessons" onclick="switchTab('lessons')">🏫 수업자료 · 강의</button>
+  </div>
+
+  <!-- ===================== 1. 발행 트래커 ===================== -->
+  <div class="tab-panel active" id="panel-tracker">
+    <div class="card">
+      <h2 id="todayTitle">오늘 발행할 콘텐츠</h2>
+      <div class="todo-list" id="todayList"></div>
+    </div>
+
+    <div class="card">
+      <h2>이번 주 체크리스트 <span class="muted" id="weekRange"></span></h2>
+      <div style="overflow-x:auto">
+        <table class="week-table" id="weekTable"></table>
+      </div>
+      <div class="hint" style="margin-top:8px">발행 예정일의 ○를 클릭하면 완료(✓)로 기록됩니다. 다시 클릭하면 취소돼요.</div>
+    </div>
+
+    <div class="card">
+      <h2>발행 스케줄 관리 <span class="count-badge" id="schedCount">0</span></h2>
+      <div class="hint">플랫폼별로 정기 발행 스케줄을 등록하세요. 예: 블로그 매주 월·목, 인스타 매주 화·금, 유튜브 2주에 1번</div>
+      <div class="row2">
+        <div class="field">
+          <label>플랫폼</label>
+          <select id="schedPlatform">
+            <option value="blog">블로그</option>
+            <option value="youtube">유튜브</option>
+            <option value="insta">인스타</option>
+            <option value="threads">스레드</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>콘텐츠 이름</label>
+          <input type="text" id="schedTitle" placeholder="예: 학원 소식 포스팅, 개념 요약 릴스">
+        </div>
+      </div>
+      <div class="row2">
+        <div class="field">
+          <label>주기</label>
+          <select id="schedFreqType" onchange="onFreqTypeChange()">
+            <option value="weekly">매주 (요일 선택)</option>
+            <option value="interval">N일마다</option>
+            <option value="monthly">매월 (날짜 지정)</option>
+          </select>
+        </div>
+        <div class="field" id="freqDetail">
+          <label>발행 요일</label>
+          <div class="freq-days" id="freqDays"></div>
+        </div>
+      </div>
+      <button class="btn primary" onclick="addSchedule()">스케줄 추가</button>
+      <div class="sched-list" id="schedList" style="margin-top:1rem"></div>
+    </div>
+  </div>
+
+  <!-- ===================== 2. 참고 콘텐츠 갤러리 ===================== -->
+  <div class="tab-panel" id="panel-gallery">
+    <div class="card">
+      <h2>참고 콘텐츠 추가</h2>
+      <div class="hint">벤치마킹하고 싶은 다른 크리에이터의 콘텐츠를 저장하세요. 유튜브 링크는 썸네일이 자동으로 표시됩니다.</div>
+      <div class="row2">
+        <div class="field">
+          <label>플랫폼</label>
+          <select id="galPlatform">
+            <option value="blog">블로그</option>
+            <option value="youtube">유튜브</option>
+            <option value="insta">인스타</option>
+            <option value="threads">스레드</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>제목</label>
+          <input type="text" id="galTitle" placeholder="예: 수학 개념 정리 쇼츠 잘하는 채널">
+        </div>
+      </div>
+      <div class="row2">
+        <div class="field">
+          <label>링크 (URL)</label>
+          <input type="url" id="galUrl" placeholder="https://...">
+        </div>
+        <div class="field">
+          <label>썸네일 이미지 URL (선택)</label>
+          <input type="url" id="galThumb" placeholder="비워두면 유튜브는 자동, 나머지는 아이콘 표시">
+        </div>
+      </div>
+      <div class="row2">
+        <div class="field">
+          <label>태그 (쉼표로 구분)</label>
+          <input type="text" id="galTags" placeholder="예: 숏폼, 학부모타겟, 후킹멘트">
+        </div>
+        <div class="field">
+          <label>메모</label>
+          <input type="text" id="galMemo" placeholder="참고 포인트를 적어두세요">
+        </div>
+      </div>
+      <button class="btn primary" onclick="addGalleryItem()">갤러리에 추가</button>
+    </div>
+
+    <div class="chips" id="galChips"></div>
+    <div class="gallery-grid" id="galleryGrid"></div>
+    <div class="empty-note" id="galEmpty" style="display:none">아직 저장된 참고 콘텐츠가 없어요. 위에서 추가해 보세요!</div>
+  </div>
+
+  <!-- ===================== 3. 링크 아카이브 ===================== -->
+  <div class="tab-panel" id="panel-links">
+    <div class="card">
+      <h2>자료 링크 추가</h2>
+      <div class="hint">콘텐츠 만들 때 참고하는 사이트·자료를 카테고리별로 아카이브하세요. 예: 무료 이미지, 디자인 툴, 교육 트렌드, 폰트</div>
+      <div class="row3">
+        <div class="field">
+          <label>카테고리</label>
+          <input type="text" id="linkCat" list="catList" placeholder="예: 디자인 툴">
+          <datalist id="catList"></datalist>
+        </div>
+        <div class="field">
+          <label>관련 플랫폼</label>
+          <select id="linkPlatform">
+            <option value="common">공통</option>
+            <option value="blog">블로그</option>
+            <option value="youtube">유튜브</option>
+            <option value="insta">인스타</option>
+            <option value="threads">스레드</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>사이트/자료 이름</label>
+          <input type="text" id="linkTitle" placeholder="예: 미리캔버스">
+        </div>
+      </div>
+      <div class="row2">
+        <div class="field">
+          <label>링크 (URL)</label>
+          <input type="url" id="linkUrl" placeholder="https://...">
+        </div>
+        <div class="field">
+          <label>메모</label>
+          <input type="text" id="linkMemo" placeholder="어떤 용도로 쓰는지 적어두세요">
+        </div>
+      </div>
+      <button class="btn primary" onclick="addLink()">아카이브에 추가</button>
+    </div>
+
+    <div class="chips" id="linkChips"></div>
+    <div id="linkArchive"></div>
+    <div class="empty-note" id="linkEmpty" style="display:none">아직 저장된 링크가 없어요.</div>
+  </div>
+
+  <!-- ===================== 4. 수업자료 · 강의 ===================== -->
+  <div class="tab-panel" id="panel-lessons">
+    <div class="subtabs">
+      <button class="subtab-btn active" data-sub="materials" onclick="switchSub('materials')">📄 수업자료</button>
+      <button class="subtab-btn" data-sub="lectures" onclick="switchSub('lectures')">🎬 수업 강의 콘텐츠</button>
+    </div>
+
+    <div id="sub-materials">
+      <div class="card">
+        <h2>수업자료 추가</h2>
+        <div class="hint">수업에 쓰는 프린트, PDF, PPT 등을 과목별로 정리하세요.</div>
+        <div class="row3">
+          <div class="field">
+            <label>과목/반</label>
+            <input type="text" id="matSubject" list="subjectList" placeholder="예: 중2 영어">
+            <datalist id="subjectList"></datalist>
+          </div>
+          <div class="field">
+            <label>자료 이름</label>
+            <input type="text" id="matTitle" placeholder="예: 3단원 문법 프린트">
+          </div>
+          <div class="field">
+            <label>자료 형태</label>
+            <select id="matType">
+              <option>프린트</option><option>PDF</option><option>PPT</option>
+              <option>워크시트</option><option>링크</option><option>기타</option>
+            </select>
+          </div>
+        </div>
+        <div class="row2">
+          <div class="field">
+            <label>링크 (URL, 선택)</label>
+            <input type="url" id="matUrl" placeholder="드라이브 링크 등">
+          </div>
+          <div class="field">
+            <label>메모</label>
+            <input type="text" id="matMemo" placeholder="사용 시기, 보완할 점 등">
+          </div>
+        </div>
+        <button class="btn primary" onclick="addMaterial()">수업자료 추가</button>
+      </div>
+      <div id="matList"></div>
+      <div class="empty-note" id="matEmpty" style="display:none">아직 등록된 수업자료가 없어요.</div>
+    </div>
+
+    <div id="sub-lectures" style="display:none">
+      <div class="card">
+        <h2>강의 콘텐츠 추가</h2>
+        <div class="hint">수업 강의 영상·콘텐츠를 등록하고 제작 상태를 관리하세요. 상태 배지를 클릭하면 단계가 바뀝니다.</div>
+        <div class="row3">
+          <div class="field">
+            <label>강의 제목</label>
+            <input type="text" id="lecTitle" placeholder="예: 중2 영어 3단원 문법 강의">
+          </div>
+          <div class="field">
+            <label>업로드 플랫폼</label>
+            <select id="lecPlatform">
+              <option value="youtube">유튜브</option>
+              <option value="blog">블로그</option>
+              <option value="insta">인스타</option>
+              <option value="threads">스레드</option>
+              <option value="common">기타/내부용</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>상태</label>
+            <select id="lecStatus">
+              <option value="plan">기획중</option>
+              <option value="making">제작중</option>
+              <option value="editing">편집중</option>
+              <option value="done">업로드 완료</option>
+            </select>
+          </div>
+        </div>
+        <div class="row2">
+          <div class="field">
+            <label>링크 (URL, 선택)</label>
+            <input type="url" id="lecUrl" placeholder="업로드 후 영상 링크">
+          </div>
+          <div class="field">
+            <label>메모</label>
+            <input type="text" id="lecMemo" placeholder="대본 위치, 촬영 예정일 등">
+          </div>
+        </div>
+        <button class="btn primary" onclick="addLecture()">강의 콘텐츠 추가</button>
+      </div>
+      <div class="card">
+        <h2>강의 콘텐츠 목록 <span class="count-badge" id="lecCount">0</span></h2>
+        <div class="sched-list" id="lecList"></div>
+        <div class="empty-note" id="lecEmpty" style="display:none">아직 등록된 강의 콘텐츠가 없어요.</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+'use strict';
+/* ---------------- 데이터 ---------------- */
+const STORE_KEY = 'academyContentTracker.v1';
+const PLATFORMS = { blog: '블로그', youtube: '유튜브', insta: '인스타', threads: '스레드', common: '공통' };
+const PF_ICON = { blog: '📝', youtube: '▶️', insta: '📷', threads: '🧵', common: '🔗' };
+const DAY_NAMES = ['일', '월', '화', '수', '목', '금', '토'];
+const STATUS = { plan: '기획중', making: '제작중', editing: '편집중', done: '업로드 완료' };
+const STATUS_ORDER = ['plan', 'making', 'editing', 'done'];
+
+let db = load();
+function load() {
+  try {
+    const raw = localStorage.getItem(STORE_KEY);
+    if (raw) return Object.assign({ schedules: [], gallery: [], links: [], materials: [], lectures: [] }, JSON.parse(raw));
+  } catch (e) { console.error(e); }
+  return { schedules: [], gallery: [], links: [], materials: [], lectures: [] };
+}
+function save() { localStorage.setItem(STORE_KEY, JSON.stringify(db)); }
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+function esc(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+function ymd(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+function todayStr() { return ymd(new Date()); }
+function pfBadge(p) { return `<span class="pf ${p}">${PF_ICON[p] || ''} ${PLATFORMS[p] || p}</span>`; }
+
+/* ---------------- 탭 ---------------- */
+function switchTab(name) {
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('active', p.id === 'panel-' + name));
+}
+function switchSub(name) {
+  document.querySelectorAll('.subtab-btn').forEach(b => b.classList.toggle('active', b.dataset.sub === name));
+  document.getElementById('sub-materials').style.display = name === 'materials' ? '' : 'none';
+  document.getElementById('sub-lectures').style.display = name === 'lectures' ? '' : 'none';
+}
+
+/* ---------------- 1. 발행 스케줄 & 트래커 ---------------- */
+function onFreqTypeChange() {
+  const t = document.getElementById('schedFreqType').value;
+  const el = document.getElementById('freqDetail');
+  if (t === 'weekly') {
+    el.innerHTML = '<label>발행 요일</label><div class="freq-days" id="freqDays"></div>';
+    renderDayChecks();
+  } else if (t === 'interval') {
+    el.innerHTML = '<label>며칠마다?</label><input type="number" id="freqN" min="1" max="90" value="7" placeholder="예: 14 (2주마다)">';
+  } else {
+    el.innerHTML = '<label>매월 며칠?</label><input type="number" id="freqDay" min="1" max="31" value="1">';
+  }
+}
+function renderDayChecks() {
+  const el = document.getElementById('freqDays');
+  el.innerHTML = DAY_NAMES.map((n, i) =>
+    `<label class="day-check" data-day="${i}"><input type="checkbox" value="${i}" onchange="this.parentElement.classList.toggle('on', this.checked)">${n}</label>`
+  ).join('');
+}
+function addSchedule() {
+  const platform = document.getElementById('schedPlatform').value;
+  const title = document.getElementById('schedTitle').value.trim();
+  const type = document.getElementById('schedFreqType').value;
+  if (!title) return alert('콘텐츠 이름을 입력해 주세요.');
+  const freq = { type };
+  if (type === 'weekly') {
+    freq.days = [...document.querySelectorAll('#freqDays input:checked')].map(c => +c.value);
+    if (!freq.days.length) return alert('발행 요일을 하나 이상 선택해 주세요.');
+  } else if (type === 'interval') {
+    freq.n = Math.max(1, +document.getElementById('freqN').value || 7);
+  } else {
+    freq.day = Math.min(31, Math.max(1, +document.getElementById('freqDay').value || 1));
+  }
+  db.schedules.push({ id: uid(), platform, title, freq, history: [], created: todayStr() });
+  save();
+  document.getElementById('schedTitle').value = '';
+  renderTracker();
+}
+function deleteSchedule(id) {
+  if (!confirm('이 스케줄을 삭제할까요? 발행 기록도 함께 삭제됩니다.')) return;
+  db.schedules = db.schedules.filter(s => s.id !== id);
+  save(); renderTracker();
+}
+function freqLabel(f) {
+  if (f.type === 'weekly') return '매주 ' + f.days.map(d => DAY_NAMES[d]).join('·');
+  if (f.type === 'interval') return f.n + '일마다';
+  return '매월 ' + f.day + '일';
+}
+function isDueOn(s, date) {
+  const f = s.freq;
+  if (f.type === 'weekly') return f.days.includes(date.getDay());
+  if (f.type === 'monthly') return date.getDate() === f.day;
+  // interval: 마지막 발행일 기준. 기록 없으면 등록일 기준
+  const base = s.history.length ? s.history[s.history.length - 1] : s.created;
+  const diff = Math.round((date - new Date(base + 'T00:00:00')) / 86400000);
+  return diff > 0 && diff % f.n === 0;
+}
+function isOverdue(s) {
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const f = s.freq;
+  if (f.type === 'interval') {
+    const base = s.history.length ? s.history[s.history.length - 1] : s.created;
+    return (today - new Date(base + 'T00:00:00')) / 86400000 > f.n;
+  }
+  // weekly/monthly: 최근 7일(오늘 제외) 중 예정이었는데 기록 없는 날이 있으면 밀림
+  for (let i = 1; i <= 7; i++) {
+    const d = new Date(today); d.setDate(d.getDate() - i);
+    if (isDueOn(s, d) && !s.history.includes(ymd(d))) return true;
+  }
+  return false;
+}
+function toggleDone(id, dateStr) {
+  const s = db.schedules.find(x => x.id === id);
+  if (!s) return;
+  const i = s.history.indexOf(dateStr);
+  if (i >= 0) s.history.splice(i, 1);
+  else { s.history.push(dateStr); s.history.sort(); }
+  save(); renderTracker();
+}
+function renderTracker() {
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const tStr = todayStr();
+  document.getElementById('todayTitle').textContent =
+    `오늘 발행할 콘텐츠 — ${today.getMonth() + 1}월 ${today.getDate()}일 (${DAY_NAMES[today.getDay()]})`;
+
+  // 오늘 + 밀린 항목
+  const rows = [];
+  db.schedules.forEach(s => {
+    const dueToday = isDueOn(s, today);
+    const done = s.history.includes(tStr);
+    const overdue = isOverdue(s);
+    if (dueToday || overdue) rows.push({ s, dueToday, done, overdue });
+  });
+  const todayList = document.getElementById('todayList');
+  todayList.innerHTML = rows.length ? rows.map(({ s, dueToday, done, overdue }) => `
+    <div class="todo-item ${done ? 'done' : ''} ${!done && overdue && !dueToday ? 'overdue' : ''}">
+      <input type="checkbox" ${done ? 'checked' : ''} onchange="toggleDone('${s.id}','${tStr}')">
+      ${pfBadge(s.platform)}
+      <span class="todo-title">${done ? '<s>' + esc(s.title) + '</s>' : esc(s.title)}</span>
+      ${!done && overdue ? '<span class="overdue-tag">밀림</span>' : ''}
+      <span class="muted">${freqLabel(s.freq)}</span>
+    </div>`).join('')
+    : '<div class="empty-note">오늘 예정된 발행이 없어요. 아래에서 스케줄을 등록해 보세요 🙌</div>';
+
+  // 주간 체크리스트 (이번 주 일~토)
+  const weekStart = new Date(today); weekStart.setDate(today.getDate() - today.getDay());
+  const days = [...Array(7)].map((_, i) => { const d = new Date(weekStart); d.setDate(weekStart.getDate() + i); return d; });
+  document.getElementById('weekRange').textContent =
+    `(${days[0].getMonth() + 1}/${days[0].getDate()} ~ ${days[6].getMonth() + 1}/${days[6].getDate()})`;
+  const table = document.getElementById('weekTable');
+  if (!db.schedules.length) {
+    table.innerHTML = '<tr><td class="empty-note">스케줄을 등록하면 주간 체크리스트가 표시됩니다.</td></tr>';
+  } else {
+    let html = '<tr><th>콘텐츠</th>' + days.map(d =>
+      `<th class="${ymd(d) === tStr ? 'today-col' : ''}">${DAY_NAMES[d.getDay()]}<br><span class="muted">${d.getDate()}</span></th>`).join('') + '</tr>';
+    db.schedules.forEach(s => {
+      html += `<tr><td><div class="sched-name">${pfBadge(s.platform)} ${esc(s.title)}</div><div class="sched-freq">${freqLabel(s.freq)}</div></td>`;
+      days.forEach(d => {
+        const dStr = ymd(d);
+        const due = isDueOn(s, d);
+        const done = s.history.includes(dStr);
+        let cell;
+        if (done) cell = `<span class="week-cell done" onclick="toggleDone('${s.id}','${dStr}')">✓</span>`;
+        else if (due) cell = `<span class="week-cell due" onclick="toggleDone('${s.id}','${dStr}')">○</span>`;
+        else cell = `<span class="week-cell off" onclick="toggleDone('${s.id}','${dStr}')">·</span>`;
+        html += `<td class="${dStr === tStr ? 'today-col' : ''}">${cell}</td>`;
+      });
+      html += '</tr>';
+    });
+    table.innerHTML = html;
+  }
+
+  // 스케줄 목록
+  document.getElementById('schedCount').textContent = db.schedules.length;
+  document.getElementById('schedList').innerHTML = db.schedules.map(s => `
+    <div class="sched-item">
+      ${pfBadge(s.platform)}
+      <div class="grow">
+        <div class="sched-name">${esc(s.title)}</div>
+        <div class="sched-freq">${freqLabel(s.freq)} · 총 ${s.history.length}회 발행${s.history.length ? ' · 최근 ' + s.history[s.history.length - 1] : ''}</div>
+      </div>
+      <button class="btn small danger" onclick="deleteSchedule('${s.id}')">삭제</button>
+    </div>`).join('');
+}
+
+/* ---------------- 알림 ---------------- */
+function enableNotifications() {
+  if (!('Notification' in window)) return alert('이 브라우저는 알림을 지원하지 않아요.');
+  Notification.requestPermission().then(p => {
+    if (p === 'granted') {
+      document.getElementById('notifBtn').textContent = '🔔 알림 켜짐';
+      notifyDue(true);
+    } else alert('알림 권한이 거부되었어요. 브라우저 설정에서 허용해 주세요.');
+  });
+}
+function notifyDue(force) {
+  if (!('Notification' in window) || Notification.permission !== 'granted') return;
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const tStr = todayStr();
+  const due = db.schedules.filter(s => (isDueOn(s, today) || isOverdue(s)) && !s.history.includes(tStr));
+  if (!due.length) { if (force) new Notification('오늘 발행 예정 콘텐츠가 없어요 🎉'); return; }
+  // 하루 한 번만 (수동 실행 제외)
+  const lastKey = 'academyContentTracker.lastNotify';
+  if (!force && localStorage.getItem(lastKey) === tStr) return;
+  localStorage.setItem(lastKey, tStr);
+  new Notification('📣 오늘 발행할 콘텐츠 ' + due.length + '건', {
+    body: due.map(s => `[${PLATFORMS[s.platform]}] ${s.title}`).join('\n')
+  });
+}
+
+/* ---------------- 2. 갤러리 ---------------- */
+let galFilter = 'all';
+function ytThumb(url) {
+  const m = String(url).match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|shorts\/|embed\/))([\w-]{11})/);
+  return m ? `https://img.youtube.com/vi/${m[1]}/hqdefault.jpg` : '';
+}
+function addGalleryItem() {
+  const platform = document.getElementById('galPlatform').value;
+  const title = document.getElementById('galTitle').value.trim();
+  const url = document.getElementById('galUrl').value.trim();
+  let thumb = document.getElementById('galThumb').value.trim();
+  const tags = document.getElementById('galTags').value.split(',').map(t => t.trim()).filter(Boolean);
+  const memo = document.getElementById('galMemo').value.trim();
+  if (!title) return alert('제목을 입력해 주세요.');
+  if (!thumb && platform === 'youtube') thumb = ytThumb(url);
+  db.gallery.unshift({ id: uid(), platform, title, url, thumb, tags, memo, added: todayStr() });
+  save();
+  ['galTitle', 'galUrl', 'galThumb', 'galTags', 'galMemo'].forEach(i => document.getElementById(i).value = '');
+  renderGallery();
+}
+function deleteGalleryItem(id) {
+  db.gallery = db.gallery.filter(g => g.id !== id);
+  save(); renderGallery();
+}
+function setGalFilter(f) { galFilter = f; renderGallery(); }
+function renderChips(elId, current, setterName, counts) {
+  const all = ['all', 'blog', 'youtube', 'insta', 'threads'];
+  document.getElementById(elId).innerHTML = all.map(p =>
+    `<button class="chip ${current === p ? 'active' : ''}" onclick="${setterName}('${p}')">${p === 'all' ? '전체' : PLATFORMS[p]}${counts[p] ? ' ' + counts[p] : ''}</button>`
+  ).join('');
+}
+function renderGallery() {
+  const counts = { all: db.gallery.length };
+  db.gallery.forEach(g => counts[g.platform] = (counts[g.platform] || 0) + 1);
+  renderChips('galChips', galFilter, 'setGalFilter', counts);
+  const items = db.gallery.filter(g => galFilter === 'all' || g.platform === galFilter);
+  document.getElementById('galEmpty').style.display = items.length ? 'none' : '';
+  document.getElementById('galleryGrid').innerHTML = items.map(g => {
+    const thumb = g.thumb
+      ? `<img class="g-thumb" src="${esc(g.thumb)}" alt="" loading="lazy" onerror="this.outerHTML='<div class=&quot;g-thumb-ph ${g.platform}&quot;>${PF_ICON[g.platform]}</div>'">`
+      : `<div class="g-thumb-ph ${g.platform}">${PF_ICON[g.platform]}</div>`;
+    const titleEl = g.url
+      ? `<a class="g-title" href="${esc(g.url)}" target="_blank" rel="noopener">${esc(g.title)}</a>`
+      : `<span class="g-title">${esc(g.title)}</span>`;
+    return `<div class="g-card">
+      ${g.url ? `<a href="${esc(g.url)}" target="_blank" rel="noopener">${thumb}</a>` : thumb}
+      <div class="g-body">
+        ${titleEl}
+        ${g.tags.length ? `<div class="g-tags">${g.tags.map(t => `<span class="tag">${esc(t)}</span>`).join('')}</div>` : ''}
+        ${g.memo ? `<div class="g-memo">${esc(g.memo)}</div>` : ''}
+        <div class="g-foot">${pfBadge(g.platform)}<button class="btn small danger" onclick="deleteGalleryItem('${g.id}')">삭제</button></div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+/* ---------------- 3. 링크 아카이브 ---------------- */
+let linkFilter = 'all';
+function addLink() {
+  const cat = document.getElementById('linkCat').value.trim() || '기타';
+  const platform = document.getElementById('linkPlatform').value;
+  const title = document.getElementById('linkTitle').value.trim();
+  const url = document.getElementById('linkUrl').value.trim();
+  const memo = document.getElementById('linkMemo').value.trim();
+  if (!title) return alert('사이트/자료 이름을 입력해 주세요.');
+  db.links.push({ id: uid(), cat, platform, title, url, memo, added: todayStr() });
+  save();
+  ['linkTitle', 'linkUrl', 'linkMemo'].forEach(i => document.getElementById(i).value = '');
+  renderLinks();
+}
+function deleteLink(id) {
+  db.links = db.links.filter(l => l.id !== id);
+  save(); renderLinks();
+}
+function setLinkFilter(f) { linkFilter = f; renderLinks(); }
+function renderLinks() {
+  const counts = { all: db.links.length };
+  db.links.forEach(l => counts[l.platform] = (counts[l.platform] || 0) + 1);
+  renderChips('linkChips', linkFilter, 'setLinkFilter', counts);
+  document.getElementById('catList').innerHTML =
+    [...new Set(db.links.map(l => l.cat))].map(c => `<option value="${esc(c)}">`).join('');
+  const items = db.links.filter(l => linkFilter === 'all' || l.platform === linkFilter);
+  document.getElementById('linkEmpty').style.display = items.length ? 'none' : '';
+  const byCat = {};
+  items.forEach(l => (byCat[l.cat] = byCat[l.cat] || []).push(l));
+  document.getElementById('linkArchive').innerHTML = Object.keys(byCat).sort().map(cat => `
+    <div class="cat-block">
+      <div class="cat-header"><span class="cat-name">📁 ${esc(cat)}</span><span class="muted">${byCat[cat].length}개</span></div>
+      ${byCat[cat].map(l => `
+        <div class="link-row">
+          ${pfBadge(l.platform)}
+          <div class="link-main">
+            ${l.url ? `<a class="link-title" href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.title)} ↗</a><div class="link-url">${esc(l.url)}</div>`
+                    : `<span class="link-title">${esc(l.title)}</span>`}
+            ${l.memo ? `<div class="link-memo">${esc(l.memo)}</div>` : ''}
+          </div>
+          <button class="btn small danger" onclick="deleteLink('${l.id}')">삭제</button>
+        </div>`).join('')}
+    </div>`).join('');
+}
+
+/* ---------------- 4. 수업자료 · 강의 ---------------- */
+function addMaterial() {
+  const subject = document.getElementById('matSubject').value.trim() || '기타';
+  const title = document.getElementById('matTitle').value.trim();
+  const type = document.getElementById('matType').value;
+  const url = document.getElementById('matUrl').value.trim();
+  const memo = document.getElementById('matMemo').value.trim();
+  if (!title) return alert('자료 이름을 입력해 주세요.');
+  db.materials.push({ id: uid(), subject, title, type, url, memo, added: todayStr() });
+  save();
+  ['matTitle', 'matUrl', 'matMemo'].forEach(i => document.getElementById(i).value = '');
+  renderMaterials();
+}
+function deleteMaterial(id) {
+  db.materials = db.materials.filter(m => m.id !== id);
+  save(); renderMaterials();
+}
+function renderMaterials() {
+  document.getElementById('subjectList').innerHTML =
+    [...new Set(db.materials.map(m => m.subject))].map(s => `<option value="${esc(s)}">`).join('');
+  document.getElementById('matEmpty').style.display = db.materials.length ? 'none' : '';
+  const bySub = {};
+  db.materials.forEach(m => (bySub[m.subject] = bySub[m.subject] || []).push(m));
+  document.getElementById('matList').innerHTML = Object.keys(bySub).sort().map(sub => `
+    <div class="cat-block" style="background:#fff">
+      <div class="cat-header"><span class="cat-name">📚 ${esc(sub)}</span><span class="muted">${bySub[sub].length}개</span></div>
+      ${bySub[sub].map(m => `
+        <div class="link-row">
+          <span class="mat-type">${esc(m.type)}</span>
+          <div class="link-main">
+            ${m.url ? `<a class="link-title" href="${esc(m.url)}" target="_blank" rel="noopener">${esc(m.title)} ↗</a>`
+                    : `<span class="link-title">${esc(m.title)}</span>`}
+            ${m.memo ? `<div class="link-memo">${esc(m.memo)}</div>` : ''}
+            <div class="muted">등록 ${m.added}</div>
+          </div>
+          <button class="btn small danger" onclick="deleteMaterial('${m.id}')">삭제</button>
+        </div>`).join('')}
+    </div>`).join('');
+}
+function addLecture() {
+  const title = document.getElementById('lecTitle').value.trim();
+  const platform = document.getElementById('lecPlatform').value;
+  const status = document.getElementById('lecStatus').value;
+  const url = document.getElementById('lecUrl').value.trim();
+  const memo = document.getElementById('lecMemo').value.trim();
+  if (!title) return alert('강의 제목을 입력해 주세요.');
+  db.lectures.unshift({ id: uid(), title, platform, status, url, memo, added: todayStr() });
+  save();
+  ['lecTitle', 'lecUrl', 'lecMemo'].forEach(i => document.getElementById(i).value = '');
+  renderLectures();
+}
+function deleteLecture(id) {
+  db.lectures = db.lectures.filter(l => l.id !== id);
+  save(); renderLectures();
+}
+function cycleLectureStatus(id) {
+  const l = db.lectures.find(x => x.id === id);
+  if (!l) return;
+  l.status = STATUS_ORDER[(STATUS_ORDER.indexOf(l.status) + 1) % STATUS_ORDER.length];
+  save(); renderLectures();
+}
+function renderLectures() {
+  document.getElementById('lecCount').textContent = db.lectures.length;
+  document.getElementById('lecEmpty').style.display = db.lectures.length ? 'none' : '';
+  document.getElementById('lecList').innerHTML = db.lectures.map(l => `
+    <div class="sched-item">
+      ${pfBadge(l.platform)}
+      <div class="grow">
+        <div class="sched-name">${l.url ? `<a class="link-title" href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.title)} ↗</a>` : esc(l.title)}</div>
+        ${l.memo ? `<div class="link-memo">${esc(l.memo)}</div>` : ''}
+      </div>
+      <button class="status-badge status-${l.status}" title="클릭해서 상태 변경" onclick="cycleLectureStatus('${l.id}')">${STATUS[l.status]}</button>
+      <button class="btn small danger" onclick="deleteLecture('${l.id}')">삭제</button>
+    </div>`).join('');
+}
+
+/* ---------------- 백업 ---------------- */
+function exportData() {
+  const blob = new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'academy-content-tracker-' + todayStr() + '.json';
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+function importData(input) {
+  const file = input.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const data = JSON.parse(reader.result);
+      if (!data || typeof data !== 'object') throw new Error('bad');
+      if (!confirm('현재 데이터를 가져온 파일로 덮어쓸까요?')) return;
+      db = Object.assign({ schedules: [], gallery: [], links: [], materials: [], lectures: [] }, data);
+      save(); renderAll();
+    } catch (e) { alert('파일을 읽을 수 없어요. 이 앱에서 내보낸 JSON 파일인지 확인해 주세요.'); }
+    input.value = '';
+  };
+  reader.readAsText(file);
+}
+
+/* ---------------- 초기화 ---------------- */
+function renderAll() {
+  renderTracker(); renderGallery(); renderLinks(); renderMaterials(); renderLectures();
+}
+renderDayChecks();
+renderAll();
+if ('Notification' in window && Notification.permission === 'granted') {
+  document.getElementById('notifBtn').textContent = '🔔 알림 켜짐';
+  notifyDue(false);
+}
+// 자정 넘어가면 트래커 갱신 + 알림 재확인
+setInterval(() => { renderTracker(); notifyDue(false); }, 60 * 60 * 1000);
+</script>
+</body>
+</html>
