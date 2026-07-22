@@ -113,6 +113,13 @@ textarea { resize: vertical; min-height: 60px; line-height: 1.5; }
 .tag { display: inline-block; background: #eef4fb; color: #185FA5; border-radius: 5px; padding: 1px 7px; font-size: 11.5px; }
 .g-foot { display: flex; align-items: center; justify-content: space-between; margin-top: auto; padding-top: 4px; }
 
+/* 아이디어 */
+.idea-result { margin-top: 0.9rem; border: 1.5px dashed #185FA5; border-radius: 12px; padding: 1rem 1.1rem; background: #f7fafd; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.idea-result .idea-headline { font-size: 15.5px; font-weight: 600; color: #1a1a18; }
+.idea-tip { font-size: 12.5px; color: #888; line-height: 1.55; }
+.cat-tag { display: inline-block; background: #f0f0ee; color: #666; border-radius: 5px; padding: 1px 8px; font-size: 11.5px; font-weight: 600; }
+.season-tag { background: #fdf3e6; color: #c07a12; border-radius: 5px; padding: 1px 7px; font-size: 11.5px; font-weight: 600; }
+
 /* 링크 아카이브 */
 .cat-block { border: 1px solid #e8e8e6; border-radius: 10px; margin-bottom: 10px; overflow: hidden; }
 .cat-header { display: flex; align-items: center; gap: 8px; padding: 10px 12px; background: #fafaf8; }
@@ -159,6 +166,7 @@ dialog::backdrop { background: rgba(0,0,0,0.3); }
   <div class="tabs">
     <button class="tab-btn active" data-tab="tracker" onclick="switchTab('tracker')">📅 발행 트래커</button>
     <button class="tab-btn" data-tab="gallery" onclick="switchTab('gallery')">🎨 참고 콘텐츠 갤러리</button>
+    <button class="tab-btn" data-tab="ideas" onclick="switchTab('ideas')">💡 콘텐츠 아이디어</button>
     <button class="tab-btn" data-tab="links" onclick="switchTab('links')">🔗 링크 아카이브</button>
     <button class="tab-btn" data-tab="lessons" onclick="switchTab('lessons')">🏫 수업자료 · 강의</button>
   </div>
@@ -261,6 +269,66 @@ dialog::backdrop { background: rgba(0,0,0,0.3); }
     <div class="chips" id="galChips"></div>
     <div class="gallery-grid" id="galleryGrid"></div>
     <div class="empty-note" id="galEmpty" style="display:none">아직 저장된 참고 콘텐츠가 없어요. 위에서 추가해 보세요!</div>
+  </div>
+
+  <!-- ===================== 2.5 콘텐츠 아이디어 ===================== -->
+  <div class="tab-panel" id="panel-ideas">
+    <div class="card">
+      <h2>🎲 오늘의 글감 뽑기</h2>
+      <div class="hint">뭘 올릴지 막막할 때, 플랫폼을 고르고 버튼을 눌러보세요.</div>
+      <div class="btn-row">
+        <select id="pickPlatform" style="width:auto">
+          <option value="all">전체 플랫폼</option>
+          <option value="blog">블로그</option>
+          <option value="youtube">유튜브</option>
+          <option value="insta">인스타</option>
+          <option value="threads">스레드</option>
+        </select>
+        <button class="btn primary" onclick="pickIdea()">아이디어 뽑기</button>
+      </div>
+      <div id="pickResult"></div>
+    </div>
+
+    <div class="card">
+      <h2 id="seasonTitle">🗓️ 이번 달 시즌 추천</h2>
+      <div class="hint">지금 시기에 올리면 좋은 학원 콘텐츠예요.</div>
+      <div id="seasonList"></div>
+    </div>
+
+    <div class="card">
+      <h2>💡 학원 콘텐츠 아이디어 뱅크</h2>
+      <div class="hint">학원 크리에이터를 위해 엄선한 글감 목록입니다. 마음에 들면 ⭐ 보관을 눌러 내 보관함에 담아두세요.</div>
+      <div class="chips" id="ideaChips"></div>
+      <div id="ideaBank"></div>
+    </div>
+
+    <div class="card">
+      <h2>⭐ 내 아이디어 보관함 <span class="count-badge" id="ideaCount">0</span></h2>
+      <div class="hint">뱅크에서 보관하거나 직접 추가한 아이디어입니다. 콘텐츠로 만든 아이디어는 체크로 표시하세요.</div>
+      <div class="row3">
+        <div class="field">
+          <label>플랫폼</label>
+          <select id="myIdeaPlatform">
+            <option value="blog">블로그</option>
+            <option value="youtube">유튜브</option>
+            <option value="insta">인스타</option>
+            <option value="threads">스레드</option>
+            <option value="common">공통/미정</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>아이디어</label>
+          <input type="text" id="myIdeaTitle" placeholder="예: 중간고사 후기 인터뷰 릴스">
+        </div>
+        <div class="field">
+          <label>메모 (선택)</label>
+          <input type="text" id="myIdeaMemo" placeholder="구성, 촬영 계획 등">
+        </div>
+      </div>
+      <button class="btn primary" onclick="addCustomIdea()">보관함에 추가</button>
+      <div class="sched-list" id="myIdeaList" style="margin-top:1rem"></div>
+      <div class="empty-note" id="myIdeaEmpty" style="display:none">아직 보관한 아이디어가 없어요.</div>
+    </div>
   </div>
 
   <!-- ===================== 3. 링크 아카이브 ===================== -->
@@ -427,9 +495,9 @@ let db = load();
 function load() {
   try {
     const raw = localStorage.getItem(STORE_KEY);
-    if (raw) return Object.assign({ schedules: [], gallery: [], links: [], materials: [], lectures: [] }, JSON.parse(raw));
+    if (raw) return Object.assign({ schedules: [], gallery: [], links: [], materials: [], lectures: [], ideas: [] }, JSON.parse(raw));
   } catch (e) { console.error(e); }
-  return { schedules: [], gallery: [], links: [], materials: [], lectures: [] };
+  return { schedules: [], gallery: [], links: [], materials: [], lectures: [], ideas: [] };
 }
 function save() { localStorage.setItem(STORE_KEY, JSON.stringify(db)); }
 function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
@@ -800,6 +868,163 @@ function renderLectures() {
     </div>`).join('');
 }
 
+/* ---------------- 콘텐츠 아이디어 (학원 특화 글감 뱅크) ---------------- */
+const IDEA_CATS = ['입시·교육 정보', '학원 이야기', '공부법·팁', '학생·성과', '소통·참여', '시즌·이벤트'];
+const IDEA_BANK = [
+  // ── 블로그: 검색 유입·학부모 타겟 장문 콘텐츠
+  { p: 'blog', cat: '입시·교육 정보', t: '동네 중·고등학교 내신 시험 분석과 대비 전략', tip: '학교명+시험 키워드는 검색 유입이 많아요. 기출 경향과 학원의 대비 방법을 함께 소개하세요.' },
+  { p: 'blog', cat: '입시·교육 정보', t: '올해 입시 제도 변경사항, 학부모가 꼭 알아야 할 포인트', tip: '뉴스보다 쉽게 풀어 쓰면 공유가 잘 됩니다. 마지막에 상담 안내로 연결하세요.' },
+  { p: 'blog', cat: '입시·교육 정보', t: '수행평가 잘 받는 법 — 과목별 가이드', tip: '학부모가 도와줄 수 있는 부분을 짚어주면 저장률이 높아요.' },
+  { p: 'blog', cat: '학원 이야기', t: '우리 학원 커리큘럼이 만들어지는 과정', tip: '교재 선정, 레벨 구성 등 비하인드를 보여주면 신뢰가 쌓입니다.' },
+  { p: 'blog', cat: '학원 이야기', t: '원장이 직접 답하는 학부모 FAQ 10가지', tip: '상담 때 자주 받는 질문을 모아두면 상담 시간도 줄어요.' },
+  { p: 'blog', cat: '학원 이야기', t: '레벨 테스트는 왜 필요할까? 테스트로 알 수 있는 것들', tip: '신규 등록 전 학부모의 불안감을 줄여주는 글입니다.' },
+  { p: 'blog', cat: '학생·성과', t: '3개월 만에 성적이 오른 학생의 학습 루틴 (Before & After)', tip: '구체적인 숫자와 루틴 변화를 보여주세요. 학생·학부모 동의는 필수!' },
+  { p: 'blog', cat: '학생·성과', t: '학부모 후기 인터뷰 — 이 학원을 선택한 이유', tip: '실명 대신 이니셜로도 충분히 신뢰를 줄 수 있어요.' },
+  { p: 'blog', cat: '공부법·팁', t: '시험 2주 전 과목별 공부 계획표 (무료 양식 첨부)', tip: '다운로드 자료를 붙이면 이웃추가와 저장이 크게 늘어요.' },
+  { p: 'blog', cat: '공부법·팁', t: '오답노트 제대로 쓰는 법 — 실제 학생 노트 예시', tip: '우리 학원 학생 노트 사진을 쓰면 현장감이 살아납니다.' },
+  { p: 'blog', cat: '시즌·이벤트', t: '여름방학 특강 안내 & 방학 학습 로드맵', m: [6, 7, 8], tip: '특강 커리큘럼과 함께 방학 계획표를 제공하세요.' },
+  { p: 'blog', cat: '시즌·이벤트', t: '신학기 준비 체크리스트 — 학년별 포인트', m: [2, 3], tip: '2월 말~3월 초 검색량이 급증하는 주제예요.' },
+  { p: 'blog', cat: '시즌·이벤트', t: '겨울방학 선행학습, 어디까지 해야 할까?', m: [11, 12, 1], tip: '학년별 권장 범위를 표로 정리하면 좋아요.' },
+  // ── 유튜브: 강의·쇼츠 영상 콘텐츠
+  { p: 'youtube', cat: '공부법·팁', t: '학생들이 가장 많이 틀리는 문제 1분 풀이 (쇼츠 시리즈)', tip: '오답률 높은 문제는 조회수가 잘 나옵니다. 시리즈로 만드세요.' },
+  { p: 'youtube', cat: '공부법·팁', t: '개념 5분 요약 강의 시리즈', tip: '단원별로 쌓이면 학원의 대표 자산이 됩니다. 재생목록으로 묶으세요.' },
+  { p: 'youtube', cat: '공부법·팁', t: '시험 전날 벼락치기 가이드 — 과목별 우선순위', tip: '시험 기간에 맞춰 올리면 급상승을 노릴 수 있어요.' },
+  { p: 'youtube', cat: '공부법·팁', t: '암기 꿀팁 쇼츠 — 연상법·두문자 활용법', tip: '짧고 바로 써먹을 수 있는 팁이 공유가 잘 됩니다.' },
+  { p: 'youtube', cat: '학원 이야기', t: '선생님 브이로그 — 학원의 하루', tip: '수업 준비, 채점, 상담 등 뒷모습이 신뢰를 만들어요.' },
+  { p: 'youtube', cat: '학원 이야기', t: '학부모 상담에서 가장 많이 받는 질문 답변 영상', tip: '상담 전에 이 영상을 보내면 상담 퀄리티가 올라갑니다.' },
+  { p: 'youtube', cat: '학생·성과', t: '학생 인터뷰 — 성적 올린 비결 3가지', tip: '학생의 목소리가 어떤 광고보다 설득력 있어요.' },
+  { p: 'youtube', cat: '학생·성과', t: '열공 타임랩스 — 자습실 풍경', tip: '공부 자극(스터디 윗 미) 콘텐츠 수요가 꾸준합니다.' },
+  { p: 'youtube', cat: '입시·교육 정보', t: '문제집 추천·비교 리뷰 — 학년별 베스트', tip: '구매 전에 검색하는 학부모·학생이 많은 주제입니다.' },
+  { p: 'youtube', cat: '입시·교육 정보', t: '모의고사 총평 & 다음 시험 대비 포인트', m: [3, 6, 9, 11], tip: '시험 직후 빠르게 올릴수록 효과가 큽니다.' },
+  { p: 'youtube', cat: '시즌·이벤트', t: '여름방학 공부 계획 세우기 — 실패하지 않는 법', m: [6, 7], tip: '방학 시작 1~2주 전에 올리는 게 좋은 타이밍이에요.' },
+  { p: 'youtube', cat: '시즌·이벤트', t: '수능 D-100, 수험생과 학부모를 위한 조언', m: [8], tip: 'D-100, D-50, D-30 시리즈로 이어가세요.' },
+  { p: 'youtube', cat: '소통·참여', t: '구독자 질문에 답하는 Q&A — 공부·입시 뭐든지', tip: '커뮤니티 탭이나 댓글로 질문을 모아보세요.' },
+  // ── 인스타: 비주얼·릴스·카드뉴스
+  { p: 'insta', cat: '공부법·팁', t: '오늘의 단어/개념 카드 — 매일 시리즈', tip: '같은 템플릿으로 꾸준히 올리면 피드가 곧 브랜드가 됩니다.' },
+  { p: 'insta', cat: '공부법·팁', t: '공부 자극 문구 + 학원 감성 사진', tip: '저장과 공유가 잘 되는 콘텐츠 유형입니다.' },
+  { p: 'insta', cat: '학원 이야기', t: '수업 현장 15초 하이라이트 릴스', tip: '수업 분위기가 가장 좋은 순간을 짧게. 유행 음악을 활용하세요.' },
+  { p: 'insta', cat: '학원 이야기', t: '선생님 소개 카드뉴스 — 과목·스타일·한마디', tip: '신규 문의 전에 학부모가 가장 궁금해하는 정보예요.' },
+  { p: 'insta', cat: '학원 이야기', t: '학원 일상 유머 릴스 — 시험기간 학원 풍경', tip: '유행하는 밈 포맷에 학원 상황을 얹으면 반응이 좋아요.' },
+  { p: 'insta', cat: '학생·성과', t: '학생 필기 노트 자랑 — 이달의 노트왕', tip: '학생 참여를 유도하면서 자연스럽게 수업 퀄리티를 보여줍니다.' },
+  { p: 'insta', cat: '학생·성과', t: '성적 상승 인증 카드 (Before → After)', tip: '개인정보는 가리고, 반드시 동의를 받은 후 올리세요.' },
+  { p: 'insta', cat: '학생·성과', t: '졸업생 근황 인터뷰 — 그때 그 학생은 지금', tip: '오래된 학원의 신뢰를 보여주는 강력한 콘텐츠입니다.' },
+  { p: 'insta', cat: '소통·참여', t: '퀴즈 스토리 — 정답은 24시간 뒤 공개', tip: '스토리 투표·퀴즈 스티커는 도달을 올려주는 효자 기능이에요.' },
+  { p: 'insta', cat: '소통·참여', t: '시험 D-day 응원 스토리 — 학생 이름 태그', tip: '학생들이 리그램하면서 자연스럽게 홍보가 됩니다.' },
+  { p: 'insta', cat: '시즌·이벤트', t: '신규 클래스·특강 오픈 안내 카드뉴스', tip: '첫 장에 혜택(조기등록 할인 등)을 크게 보여주세요.' },
+  { p: 'insta', cat: '시즌·이벤트', t: '새학기 응원 이벤트 — 팔로우&댓글 추첨', m: [2, 3], tip: '문구세트 같은 소소한 경품으로도 충분히 참여를 모을 수 있어요.' },
+  { p: 'insta', cat: '시즌·이벤트', t: '수능·기말 100일 챌린지 스토리 시리즈', m: [8, 9, 10], tip: '매일 D-day 카운트 스토리로 꾸준한 노출을 만드세요.' },
+  // ── 스레드: 짧은 텍스트·소통
+  { p: 'threads', cat: '소통·참여', t: '오늘 수업에서 나온 학생 명언 한 줄', tip: '귀엽고 공감 가는 에피소드는 스레드 감성에 딱이에요.' },
+  { p: 'threads', cat: '소통·참여', t: '투표: 암기가 먼저 vs 이해가 먼저', tip: '가볍게 논쟁 붙기 좋은 주제로 댓글 참여를 유도하세요.' },
+  { p: 'threads', cat: '소통·참여', t: '질문 받습니다 — 공부·입시 뭐든지', tip: '답변을 다시 스레드로 이어가면 콘텐츠가 두 배가 됩니다.' },
+  { p: 'threads', cat: '소통·참여', t: '학부모님께 드리고 싶은 말 한 줄', tip: '따뜻한 톤의 글은 공유가 잘 됩니다.' },
+  { p: 'threads', cat: '공부법·팁', t: '오늘의 공부 팁 한 줄 (매일 시리즈)', tip: '짧을수록 좋아요. 같은 시간대에 꾸준히 올려보세요.' },
+  { p: 'threads', cat: '공부법·팁', t: '공부 안 되는 날 대처법 — 선생님의 조언', tip: '학생 팔로워와의 거리를 좁혀주는 주제입니다.' },
+  { p: 'threads', cat: '학원 이야기', t: '학원 운영하면서 배운 것 한 가지', tip: '원장님·선생님의 진솔한 이야기가 팔로우를 부릅니다.' },
+  { p: 'threads', cat: '학원 이야기', t: '채점하다 발견한 귀여운 오답 공유', tip: '학생이 특정되지 않게 조심하면서 웃음 포인트를 살리세요.' },
+  { p: 'threads', cat: '학원 이야기', t: '시험기간 학원 풍경 실황 중계', m: [4, 6, 9, 11], tip: '짧은 글 여러 개로 실시간 느낌을 내면 재미있어요.' },
+  { p: 'threads', cat: '입시·교육 정보', t: '요즘 시험 트렌드 관찰 — 선생님 시점', tip: '현장에서만 알 수 있는 인사이트가 전문성을 보여줘요.' },
+  { p: 'threads', cat: '시즌·이벤트', t: '방학 숙제·계획 잔소리(?) 시리즈', m: [1, 7, 8], tip: '유머러스한 잔소리 톤으로 방학 시즌 공감을 노려보세요.' }
+];
+
+let ideaFilter = 'all';
+function setIdeaFilter(f) { ideaFilter = f; renderIdeas(); }
+function ideaRow(it, i) {
+  return `<div class="link-row">
+    ${pfBadge(it.p)}
+    <div class="link-main">
+      <span class="link-title">${esc(it.t)}</span>
+      ${it.m ? ` <span class="season-tag">${it.m.join('·')}월</span>` : ''}
+      <div class="idea-tip">${esc(it.tip)}</div>
+    </div>
+    <button class="btn small" onclick="saveBankIdea(${i})">⭐ 보관</button>
+  </div>`;
+}
+function pickIdea() {
+  const pf = document.getElementById('pickPlatform').value;
+  const pool = IDEA_BANK.map((it, i) => ({ it, i })).filter(x => pf === 'all' || x.it.p === pf);
+  if (!pool.length) return;
+  const { it, i } = pool[Math.floor(Math.random() * pool.length)];
+  document.getElementById('pickResult').innerHTML = `
+    <div class="idea-result">
+      <div>${pfBadge(it.p)} <span class="cat-tag">${esc(it.cat)}</span></div>
+      <div class="idea-headline">${esc(it.t)}</div>
+      <div class="idea-tip">${esc(it.tip)}</div>
+      <div class="btn-row">
+        <button class="btn small" onclick="saveBankIdea(${i})">⭐ 보관함에 담기</button>
+        <button class="btn small" onclick="pickIdea()">🎲 다시 뽑기</button>
+      </div>
+    </div>`;
+}
+function saveBankIdea(i) {
+  const it = IDEA_BANK[i];
+  if (db.ideas.some(x => x.title === it.t)) return alert('이미 보관함에 있는 아이디어예요.');
+  db.ideas.unshift({ id: uid(), platform: it.p, title: it.t, memo: it.tip, done: false, added: todayStr() });
+  save(); renderIdeas();
+  alert('보관함에 담았어요! ⭐');
+}
+function addCustomIdea() {
+  const platform = document.getElementById('myIdeaPlatform').value;
+  const title = document.getElementById('myIdeaTitle').value.trim();
+  const memo = document.getElementById('myIdeaMemo').value.trim();
+  if (!title) return alert('아이디어를 입력해 주세요.');
+  db.ideas.unshift({ id: uid(), platform, title, memo, done: false, added: todayStr() });
+  save();
+  document.getElementById('myIdeaTitle').value = '';
+  document.getElementById('myIdeaMemo').value = '';
+  renderIdeas();
+}
+function toggleIdeaDone(id) {
+  const it = db.ideas.find(x => x.id === id);
+  if (!it) return;
+  it.done = !it.done;
+  save(); renderIdeas();
+}
+function deleteIdea(id) {
+  db.ideas = db.ideas.filter(x => x.id !== id);
+  save(); renderIdeas();
+}
+function renderIdeas() {
+  // 필터 칩
+  const counts = { all: IDEA_BANK.length };
+  IDEA_BANK.forEach(it => counts[it.p] = (counts[it.p] || 0) + 1);
+  renderChips('ideaChips', ideaFilter, 'setIdeaFilter', counts);
+
+  // 시즌 추천 (이번 달)
+  const month = new Date().getMonth() + 1;
+  document.getElementById('seasonTitle').textContent = `🗓️ ${month}월 시즌 추천`;
+  const seasonal = IDEA_BANK.map((it, i) => ({ it, i })).filter(x => x.it.m && x.it.m.includes(month));
+  document.getElementById('seasonList').innerHTML = seasonal.length
+    ? seasonal.map(x => ideaRow(x.it, x.i)).join('')
+    : '<div class="empty-note">이번 달에 딱 맞는 시즌 아이디어가 없어요. 아래 뱅크를 둘러보세요!</div>';
+
+  // 아이디어 뱅크 (카테고리별)
+  const filtered = IDEA_BANK.map((it, i) => ({ it, i })).filter(x => ideaFilter === 'all' || x.it.p === ideaFilter);
+  document.getElementById('ideaBank').innerHTML = IDEA_CATS.map(cat => {
+    const rows = filtered.filter(x => x.it.cat === cat);
+    if (!rows.length) return '';
+    return `<div class="cat-block">
+      <div class="cat-header"><span class="cat-name">${esc(cat)}</span><span class="muted">${rows.length}개</span></div>
+      ${rows.map(x => ideaRow(x.it, x.i)).join('')}
+    </div>`;
+  }).join('');
+
+  // 내 보관함
+  document.getElementById('ideaCount').textContent = db.ideas.length;
+  document.getElementById('myIdeaEmpty').style.display = db.ideas.length ? 'none' : '';
+  document.getElementById('myIdeaList').innerHTML = db.ideas.map(it => `
+    <div class="sched-item ${it.done ? 'done' : ''}" ${it.done ? 'style="opacity:0.55"' : ''}>
+      <input type="checkbox" ${it.done ? 'checked' : ''} onchange="toggleIdeaDone('${it.id}')" title="콘텐츠로 만들었어요" style="width:16px;height:16px;accent-color:#185FA5;cursor:pointer">
+      ${pfBadge(it.platform)}
+      <div class="grow">
+        <div class="sched-name">${it.done ? '<s>' + esc(it.title) + '</s>' : esc(it.title)}</div>
+        ${it.memo ? `<div class="link-memo">${esc(it.memo)}</div>` : ''}
+      </div>
+      <button class="btn small" onclick="openEdit('idea','${it.id}')">수정</button>
+      <button class="btn small danger" onclick="deleteIdea('${it.id}')">삭제</button>
+    </div>`).join('');
+}
+
 /* ---------------- 수정 (공통 편집 다이얼로그) ---------------- */
 let editCtx = null;
 const fld = (label, inner) => `<div class="field"><label>${label}</label>${inner}</div>`;
@@ -808,11 +1033,11 @@ const sel = (id, opts, val) => `<select id="${id}">` + opts.map(([v, l]) => `<op
 const PF_OPTS = [['blog', '블로그'], ['youtube', '유튜브'], ['insta', '인스타'], ['threads', '스레드']];
 
 function openEdit(type, id) {
-  const listMap = { schedule: 'schedules', gallery: 'gallery', link: 'links', material: 'materials', lecture: 'lectures' };
+  const listMap = { schedule: 'schedules', gallery: 'gallery', link: 'links', material: 'materials', lecture: 'lectures', idea: 'ideas' };
   const item = db[listMap[type]].find(x => x.id === id);
   if (!item) return;
   editCtx = { type, id };
-  const titles = { schedule: '발행 스케줄 수정', gallery: '참고 콘텐츠 수정', link: '링크 수정', material: '수업자료 수정', lecture: '강의 콘텐츠 수정' };
+  const titles = { schedule: '발행 스케줄 수정', gallery: '참고 콘텐츠 수정', link: '링크 수정', material: '수업자료 수정', lecture: '강의 콘텐츠 수정', idea: '아이디어 수정' };
   document.getElementById('editDlgTitle').textContent = titles[type];
   const f = document.getElementById('editFields');
   if (type === 'schedule') {
@@ -851,6 +1076,11 @@ function openEdit(type, id) {
       fld('업로드 플랫폼', sel('e_platform', [...PF_OPTS, ['common', '기타/내부용']], item.platform)) +
       fld('상태', sel('e_status', STATUS_ORDER.map(s => [s, STATUS[s]]), item.status)) +
       fld('링크 (URL)', txt('e_url', item.url)) +
+      fld('메모', txt('e_memo', item.memo));
+  } else if (type === 'idea') {
+    f.innerHTML =
+      fld('플랫폼', sel('e_platform', [...PF_OPTS, ['common', '공통/미정']], item.platform)) +
+      fld('아이디어', txt('e_title', item.title)) +
       fld('메모', txt('e_memo', item.memo));
   }
   document.getElementById('editDialog').showModal();
@@ -901,6 +1131,9 @@ function saveEdit() {
   } else if (type === 'lecture') {
     const l = db.lectures.find(x => x.id === id); if (!l) return;
     Object.assign(l, { title, platform: gv('e_platform'), status: gv('e_status'), url: gv('e_url'), memo: gv('e_memo') });
+  } else if (type === 'idea') {
+    const it = db.ideas.find(x => x.id === id); if (!it) return;
+    Object.assign(it, { title, platform: gv('e_platform'), memo: gv('e_memo') });
   }
   save(); renderAll(); closeEdit();
 }
@@ -923,7 +1156,7 @@ function importData(input) {
       const data = JSON.parse(reader.result);
       if (!data || typeof data !== 'object') throw new Error('bad');
       if (!confirm('현재 데이터를 가져온 파일로 덮어쓸까요?')) return;
-      db = Object.assign({ schedules: [], gallery: [], links: [], materials: [], lectures: [] }, data);
+      db = Object.assign({ schedules: [], gallery: [], links: [], materials: [], lectures: [], ideas: [] }, data);
       save(); renderAll();
     } catch (e) { alert('파일을 읽을 수 없어요. 이 앱에서 내보낸 JSON 파일인지 확인해 주세요.'); }
     input.value = '';
@@ -933,7 +1166,7 @@ function importData(input) {
 
 /* ---------------- 초기화 ---------------- */
 function renderAll() {
-  renderTracker(); renderGallery(); renderLinks(); renderMaterials(); renderLectures();
+  renderTracker(); renderGallery(); renderLinks(); renderMaterials(); renderLectures(); renderIdeas();
 }
 renderDayChecks();
 renderAll();
