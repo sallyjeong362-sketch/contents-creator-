@@ -404,16 +404,21 @@ dialog::backdrop { background: rgba(0,0,0,0.3); }
             </select>
           </div>
         </div>
-        <div class="row2">
+        <div class="row3">
           <div class="field">
             <label>링크 (URL, 선택)</label>
             <input type="url" id="matUrl" placeholder="드라이브 링크 등">
+          </div>
+          <div class="field">
+            <label>수업 예정일 (선택)</label>
+            <input type="date" id="matDue">
           </div>
           <div class="field">
             <label>메모</label>
             <input type="text" id="matMemo" placeholder="사용 시기, 보완할 점 등">
           </div>
         </div>
+        <div class="hint">수업 예정일을 넣으면 발행 트래커의 오늘 할 일·주간 체크리스트에 함께 표시됩니다.</div>
         <button class="btn primary" onclick="addMaterial()">수업자료 추가</button>
       </div>
       <div id="matList"></div>
@@ -449,16 +454,21 @@ dialog::backdrop { background: rgba(0,0,0,0.3); }
             </select>
           </div>
         </div>
-        <div class="row2">
+        <div class="row3">
           <div class="field">
             <label>링크 (URL, 선택)</label>
             <input type="url" id="lecUrl" placeholder="업로드 후 영상 링크">
           </div>
           <div class="field">
+            <label>업로드 예정일 (선택)</label>
+            <input type="date" id="lecDue">
+          </div>
+          <div class="field">
             <label>메모</label>
-            <input type="text" id="lecMemo" placeholder="대본 위치, 촬영 예정일 등">
+            <input type="text" id="lecMemo" placeholder="대본 위치, 촬영 계획 등">
           </div>
         </div>
+        <div class="hint">업로드 예정일을 넣으면 발행 트래커에 함께 표시되고, 트래커에서 체크하면 상태가 "업로드 완료"로 바뀝니다.</div>
         <button class="btn primary" onclick="addLecture()">강의 콘텐츠 추가</button>
       </div>
       <div class="card">
@@ -510,6 +520,7 @@ function pfBadge(p) { return `<span class="pf ${p}">${PF_ICON[p] || ''} ${PLATFO
 function switchTab(name) {
   document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
   document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('active', p.id === 'panel-' + name));
+  if (name === 'tracker') renderTracker();
 }
 function switchSub(name) {
   document.querySelectorAll('.subtab-btn').forEach(b => b.classList.toggle('active', b.dataset.sub === name));
@@ -610,16 +621,27 @@ function renderTracker() {
     const overdue = isOverdue(s);
     if (dueToday || overdue) rows.push({ s, dueToday, done, overdue });
   });
+  const oneOffs = getOneOffs();
+  const todayOne = oneOffs.filter(o => o.due === tStr || (o.due < tStr && !o.done));
   const todayList = document.getElementById('todayList');
-  todayList.innerHTML = rows.length ? rows.map(({ s, dueToday, done, overdue }) => `
+  const schedHtml = rows.map(({ s, dueToday, done, overdue }) => `
     <div class="todo-item ${done ? 'done' : ''} ${!done && overdue && !dueToday ? 'overdue' : ''}">
       <input type="checkbox" ${done ? 'checked' : ''} onchange="toggleDone('${s.id}','${tStr}')">
       ${pfBadge(s.platform)}
       <span class="todo-title">${done ? '<s>' + esc(s.title) + '</s>' : esc(s.title)}</span>
       ${!done && overdue ? '<span class="overdue-tag">밀림</span>' : ''}
       <span class="muted">${freqLabel(s.freq)}</span>
-    </div>`).join('')
-    : '<div class="empty-note">오늘 예정된 발행이 없어요. 아래에서 스케줄을 등록해 보세요 🙌</div>';
+    </div>`).join('');
+  const oneHtml = todayOne.map(o => `
+    <div class="todo-item ${o.done ? 'done' : ''} ${!o.done && o.due < tStr ? 'overdue' : ''}">
+      <input type="checkbox" ${o.done ? 'checked' : ''} onchange="toggleOneOff('${o.kind}','${o.id}')">
+      ${pfBadge(o.platform)}
+      <span class="todo-title">${o.done ? '<s>' + esc(o.title) + '</s>' : esc(o.title)}</span>
+      ${!o.done && o.due < tStr ? '<span class="overdue-tag">밀림</span>' : ''}
+      <span class="muted">${o.label} · ${o.due.slice(5).replace('-', '/')} 예정</span>
+    </div>`).join('');
+  todayList.innerHTML = (schedHtml + oneHtml) ||
+    '<div class="empty-note">오늘 예정된 발행이 없어요. 아래에서 스케줄을 등록해 보세요 🙌</div>';
 
   // 주간 체크리스트 (이번 주 일~토)
   const weekStart = new Date(today); weekStart.setDate(today.getDate() - today.getDay());
@@ -627,8 +649,9 @@ function renderTracker() {
   document.getElementById('weekRange').textContent =
     `(${days[0].getMonth() + 1}/${days[0].getDate()} ~ ${days[6].getMonth() + 1}/${days[6].getDate()})`;
   const table = document.getElementById('weekTable');
-  if (!db.schedules.length) {
-    table.innerHTML = '<tr><td class="empty-note">스케줄을 등록하면 주간 체크리스트가 표시됩니다.</td></tr>';
+  const weekOne = oneOffs.filter(o => o.due >= ymd(days[0]) && o.due <= ymd(days[6]));
+  if (!db.schedules.length && !weekOne.length) {
+    table.innerHTML = '<tr><td class="empty-note">스케줄을 등록하면 주간 체크리스트가 표시됩니다. 수업자료·강의도 예정일을 넣으면 여기 함께 나와요.</td></tr>';
   } else {
     let html = '<tr><th>콘텐츠</th>' + days.map(d =>
       `<th class="${ymd(d) === tStr ? 'today-col' : ''}">${DAY_NAMES[d.getDay()]}<br><span class="muted">${d.getDate()}</span></th>`).join('') + '</tr>';
@@ -642,6 +665,20 @@ function renderTracker() {
         if (done) cell = `<span class="week-cell done" onclick="toggleDone('${s.id}','${dStr}')">✓</span>`;
         else if (due) cell = `<span class="week-cell due" onclick="toggleDone('${s.id}','${dStr}')">○</span>`;
         else cell = `<span class="week-cell off" onclick="toggleDone('${s.id}','${dStr}')">·</span>`;
+        html += `<td class="${dStr === tStr ? 'today-col' : ''}">${cell}</td>`;
+      });
+      html += '</tr>';
+    });
+    weekOne.forEach(o => {
+      html += `<tr><td><div class="sched-name">${pfBadge(o.platform)} ${esc(o.title)}</div><div class="sched-freq">${o.label} · ${+o.due.slice(5, 7)}/${+o.due.slice(8, 10)} 예정</div></td>`;
+      days.forEach(d => {
+        const dStr = ymd(d);
+        let cell;
+        if (dStr === o.due) {
+          cell = o.done
+            ? `<span class="week-cell done" onclick="toggleOneOff('${o.kind}','${o.id}')">✓</span>`
+            : `<span class="week-cell due" onclick="toggleOneOff('${o.kind}','${o.id}')">○</span>`;
+        } else cell = '<span class="week-cell off">·</span>';
         html += `<td class="${dStr === tStr ? 'today-col' : ''}">${cell}</td>`;
       });
       html += '</tr>';
@@ -678,13 +715,17 @@ function notifyDue(force) {
   const today = new Date(); today.setHours(0, 0, 0, 0);
   const tStr = todayStr();
   const due = db.schedules.filter(s => (isDueOn(s, today) || isOverdue(s)) && !s.history.includes(tStr));
-  if (!due.length) { if (force) new Notification('오늘 발행 예정 콘텐츠가 없어요 🎉'); return; }
+  const oneDue = getOneOffs().filter(o => o.due <= tStr && !o.done);
+  if (!due.length && !oneDue.length) { if (force) new Notification('오늘 발행 예정 콘텐츠가 없어요 🎉'); return; }
   // 하루 한 번만 (수동 실행 제외)
   const lastKey = 'academyContentTracker.lastNotify';
   if (!force && localStorage.getItem(lastKey) === tStr) return;
   localStorage.setItem(lastKey, tStr);
-  new Notification('📣 오늘 발행할 콘텐츠 ' + due.length + '건', {
-    body: due.map(s => `[${PLATFORMS[s.platform]}] ${s.title}`).join('\n')
+  new Notification('📣 오늘 발행할 콘텐츠 ' + (due.length + oneDue.length) + '건', {
+    body: [
+      ...due.map(s => `[${PLATFORMS[s.platform]}] ${s.title}`),
+      ...oneDue.map(o => `[${o.label}] ${o.title}`)
+    ].join('\n')
   });
 }
 
@@ -796,16 +837,17 @@ function addMaterial() {
   const title = document.getElementById('matTitle').value.trim();
   const type = document.getElementById('matType').value;
   const url = document.getElementById('matUrl').value.trim();
+  const due = document.getElementById('matDue').value;
   const memo = document.getElementById('matMemo').value.trim();
   if (!title) return alert('자료 이름을 입력해 주세요.');
-  db.materials.push({ id: uid(), subject, title, type, url, memo, added: todayStr() });
+  db.materials.push({ id: uid(), subject, title, type, url, due, done: false, memo, added: todayStr() });
   save();
-  ['matTitle', 'matUrl', 'matMemo'].forEach(i => document.getElementById(i).value = '');
-  renderMaterials();
+  ['matTitle', 'matUrl', 'matDue', 'matMemo'].forEach(i => document.getElementById(i).value = '');
+  renderMaterials(); renderTracker();
 }
 function deleteMaterial(id) {
   db.materials = db.materials.filter(m => m.id !== id);
-  save(); renderMaterials();
+  save(); renderMaterials(); renderTracker();
 }
 function renderMaterials() {
   document.getElementById('subjectList').innerHTML =
@@ -823,7 +865,7 @@ function renderMaterials() {
             ${m.url ? `<a class="link-title" href="${esc(m.url)}" target="_blank" rel="noopener">${esc(m.title)} ↗</a>`
                     : `<span class="link-title">${esc(m.title)}</span>`}
             ${m.memo ? `<div class="link-memo">${esc(m.memo)}</div>` : ''}
-            <div class="muted">등록 ${m.added}</div>
+            <div class="muted">등록 ${m.added}${m.due ? ' · 수업 예정 ' + m.due + (m.done ? ' ✓ 완료' : '') : ''}</div>
           </div>
           <button class="btn small" onclick="openEdit('material','${m.id}')">수정</button>
           <button class="btn small danger" onclick="deleteMaterial('${m.id}')">삭제</button>
@@ -835,22 +877,23 @@ function addLecture() {
   const platform = document.getElementById('lecPlatform').value;
   const status = document.getElementById('lecStatus').value;
   const url = document.getElementById('lecUrl').value.trim();
+  const due = document.getElementById('lecDue').value;
   const memo = document.getElementById('lecMemo').value.trim();
   if (!title) return alert('강의 제목을 입력해 주세요.');
-  db.lectures.unshift({ id: uid(), title, platform, status, url, memo, added: todayStr() });
+  db.lectures.unshift({ id: uid(), title, platform, status, url, due, memo, added: todayStr() });
   save();
-  ['lecTitle', 'lecUrl', 'lecMemo'].forEach(i => document.getElementById(i).value = '');
-  renderLectures();
+  ['lecTitle', 'lecUrl', 'lecDue', 'lecMemo'].forEach(i => document.getElementById(i).value = '');
+  renderLectures(); renderTracker();
 }
 function deleteLecture(id) {
   db.lectures = db.lectures.filter(l => l.id !== id);
-  save(); renderLectures();
+  save(); renderLectures(); renderTracker();
 }
 function cycleLectureStatus(id) {
   const l = db.lectures.find(x => x.id === id);
   if (!l) return;
   l.status = STATUS_ORDER[(STATUS_ORDER.indexOf(l.status) + 1) % STATUS_ORDER.length];
-  save(); renderLectures();
+  save(); renderLectures(); renderTracker();
 }
 function renderLectures() {
   document.getElementById('lecCount').textContent = db.lectures.length;
@@ -861,6 +904,7 @@ function renderLectures() {
       <div class="grow">
         <div class="sched-name">${l.url ? `<a class="link-title" href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.title)} ↗</a>` : esc(l.title)}</div>
         ${l.memo ? `<div class="link-memo">${esc(l.memo)}</div>` : ''}
+        ${l.due ? `<div class="muted">업로드 예정 ${l.due}</div>` : ''}
       </div>
       <button class="status-badge status-${l.status}" title="클릭해서 상태 변경" onclick="cycleLectureStatus('${l.id}')">${STATUS[l.status]}</button>
       <button class="btn small" onclick="openEdit('lecture','${l.id}')">수정</button>
@@ -1069,6 +1113,7 @@ function openEdit(type, id) {
       fld('자료 이름', txt('e_title', item.title)) +
       fld('자료 형태', sel('e_type', ['프린트', 'PDF', 'PPT', '워크시트', '링크', '기타'].map(t => [t, t]), item.type)) +
       fld('링크 (URL)', txt('e_url', item.url)) +
+      fld('수업 예정일', `<input type="date" id="e_due" value="${esc(item.due || '')}">`) +
       fld('메모', txt('e_memo', item.memo));
   } else if (type === 'lecture') {
     f.innerHTML =
@@ -1076,6 +1121,7 @@ function openEdit(type, id) {
       fld('업로드 플랫폼', sel('e_platform', [...PF_OPTS, ['common', '기타/내부용']], item.platform)) +
       fld('상태', sel('e_status', STATUS_ORDER.map(s => [s, STATUS[s]]), item.status)) +
       fld('링크 (URL)', txt('e_url', item.url)) +
+      fld('업로드 예정일', `<input type="date" id="e_due" value="${esc(item.due || '')}">`) +
       fld('메모', txt('e_memo', item.memo));
   } else if (type === 'idea') {
     f.innerHTML =
@@ -1127,10 +1173,10 @@ function saveEdit() {
     Object.assign(l, { cat: gv('e_cat') || '기타', platform: gv('e_platform'), title, url: gv('e_url'), memo: gv('e_memo') });
   } else if (type === 'material') {
     const m = db.materials.find(x => x.id === id); if (!m) return;
-    Object.assign(m, { subject: gv('e_subject') || '기타', title, type: gv('e_type'), url: gv('e_url'), memo: gv('e_memo') });
+    Object.assign(m, { subject: gv('e_subject') || '기타', title, type: gv('e_type'), url: gv('e_url'), due: gv('e_due'), memo: gv('e_memo') });
   } else if (type === 'lecture') {
     const l = db.lectures.find(x => x.id === id); if (!l) return;
-    Object.assign(l, { title, platform: gv('e_platform'), status: gv('e_status'), url: gv('e_url'), memo: gv('e_memo') });
+    Object.assign(l, { title, platform: gv('e_platform'), status: gv('e_status'), url: gv('e_url'), due: gv('e_due'), memo: gv('e_memo') });
   } else if (type === 'idea') {
     const it = db.ideas.find(x => x.id === id); if (!it) return;
     Object.assign(it, { title, platform: gv('e_platform'), memo: gv('e_memo') });
@@ -1167,6 +1213,29 @@ function importData(input) {
 /* ---------------- 초기화 ---------------- */
 function renderAll() {
   renderTracker(); renderGallery(); renderLinks(); renderMaterials(); renderLectures(); renderIdeas();
+}
+/* 수업자료·강의 → 트래커 연동용 단발 일정 목록 */
+function getOneOffs() {
+  return [
+    ...db.lectures.filter(l => l.due).map(l => ({
+      kind: 'lecture', id: l.id, platform: l.platform, title: l.title,
+      due: l.due, done: l.status === 'done', label: '강의'
+    })),
+    ...db.materials.filter(m => m.due).map(m => ({
+      kind: 'material', id: m.id, platform: 'common', title: m.title + ' (' + m.subject + ')',
+      due: m.due, done: !!m.done, label: '수업자료'
+    }))
+  ];
+}
+function toggleOneOff(kind, id) {
+  if (kind === 'lecture') {
+    const l = db.lectures.find(x => x.id === id); if (!l) return;
+    l.status = l.status === 'done' ? 'editing' : 'done';
+  } else {
+    const m = db.materials.find(x => x.id === id); if (!m) return;
+    m.done = !m.done;
+  }
+  save(); renderAll();
 }
 renderDayChecks();
 renderAll();
