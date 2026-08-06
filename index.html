@@ -179,6 +179,12 @@ dialog::backdrop { background: rgba(0,0,0,0.3); }
     </div>
 
     <div class="card">
+      <h2>🎬 강의 콘텐츠 진행 현황 <span class="count-badge" id="lecProgressCount">0</span></h2>
+      <div class="hint">수업자료·강의 탭에 등록한 강의 콘텐츠가 여기에 그대로 반영됩니다. 상태 배지를 누르면 단계가 바뀌어요.</div>
+      <div class="sched-list" id="lecProgressList"></div>
+    </div>
+
+    <div class="card">
       <h2>이번 주 체크리스트 <span class="muted" id="weekRange"></span></h2>
       <div style="overflow-x:auto">
         <table class="week-table" id="weekTable"></table>
@@ -685,6 +691,23 @@ function renderTracker() {
     });
     table.innerHTML = html;
   }
+
+  // 강의 콘텐츠 진행 현황 (수업자료·강의 탭의 강의 전체가 반영, 예정일 없어도 표시)
+  const active = db.lectures.filter(l => l.status !== 'done');
+  const doneRecent = db.lectures.filter(l => l.status === 'done').slice(0, 3);
+  document.getElementById('lecProgressCount').textContent = active.length;
+  const lecRow = l => `
+    <div class="sched-item" ${l.status === 'done' ? 'style="opacity:0.55"' : ''}>
+      ${pfBadge(l.platform)}
+      <div class="grow">
+        <div class="sched-name">${l.status === 'done' ? '<s>' + esc(l.title) + '</s>' : esc(l.title)}</div>
+        <div class="sched-freq">${l.due ? '업로드 예정 ' + l.due : '예정일 미정'}</div>
+      </div>
+      <button class="status-badge status-${l.status}" title="클릭해서 상태 변경" onclick="cycleLectureStatus('${l.id}')">${STATUS[l.status]}</button>
+    </div>`;
+  document.getElementById('lecProgressList').innerHTML = (active.length || doneRecent.length)
+    ? active.map(lecRow).join('') + doneRecent.map(lecRow).join('')
+    : '<div class="empty-note">등록된 강의 콘텐츠가 없어요. 수업자료·강의 탭에서 추가해 보세요.</div>';
 
   // 스케줄 목록
   document.getElementById('schedCount').textContent = db.schedules.length;
